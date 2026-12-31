@@ -276,6 +276,17 @@ textarea.desc:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px v
 .rail .k{font-weight:600}
 /* public copy: the Tree / Table switch is hidden for now */
 #viewseg{display:none!important}
+
+/* remove a person: red bin on the hovered card, never on the client */
+.node .rm{position:absolute;top:4px;right:4px;width:28px;height:28px;border:0;background:transparent;border-radius:6px;
+          color:var(--error);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;pointer-events:none;padding:0}
+.node.card .rm{opacity:1;pointer-events:auto}
+.node .rm:hover{background:var(--error-light)}
+.rmdialog .modal{width:440px}
+.rmdialog p{font-size:16px;line-height:1.5;color:var(--text);margin-top:8px}
+.rmdialog .acts{justify-content:flex-end!important;gap:8px}
+.btn.danger{background:var(--error-dark);border-color:var(--error-dark);color:#fff}
+.btn.danger:hover{background:#7a1a15;border-color:#7a1a15}
 </style>
 </head>
 <body>
@@ -584,6 +595,48 @@ function deleteBlood(bi){
   hideBin(); render();
 }
 
+/* ── remove a person: the dialog names them and says what else goes ── */
+function linksOf(id){
+  const fam=BLOOD.filter(e=>e.a===id||e.b===id||(e.via&&e.via.split('-').includes(id))).length;
+  const notes=EMO.filter(e=>e.a===id||e.b===id).length;
+  return {fam, notes};
+}
+function openRemove(id){
+  const p=P(id); if(!p) return;
+  const old=document.getElementById('rmdialog'); if(old) old.remove();
+  const {fam,notes}=linksOf(id);
+  const parts=[];
+  if(fam) parts.push(fam+(fam===1?' family link':' family links'));
+  if(notes) parts.push(notes+(notes===1?' advisor note link':' advisor note links'));
+  const what = parts.length ? ' and their '+parts.join(' and ') : '';
+  const d=el('div','scrim open rmdialog'); d.id='rmdialog';
+  d.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="rmtitle">
+      <h3 id="rmtitle"></h3><p></p>
+      <div class="acts"><button class="btn ghost" id="rmcancel">Cancel</button><button class="btn danger" id="rmok">Remove</button></div>
+    </div>`;
+  d.querySelector('h3').textContent='Remove '+p.n+'?';
+  d.querySelector('p').textContent='This removes '+p.n+' from the tree'+what+'. You can\'t undo this.';
+  const close=()=>d.remove();
+  d.onclick=e=>{ if(e.target===d) close(); };
+  d.querySelector('#rmcancel').onclick=close;
+  d.querySelector('#rmok').onclick=()=>{ removePerson(id); close(); };
+  document.addEventListener('keydown', function esc(e){ if(e.key==='Escape'){ close(); document.removeEventListener('keydown',esc); } });
+  document.body.appendChild(d);
+  d.querySelector('#rmcancel').focus();
+}
+function removePerson(id){
+  /* children of a couple that included this person stay linked to the other parent */
+  BLOOD.forEach(x=>{
+    if(x.via){ const [u,v]=x.via.split('-'); if(u===id||v===id){ x.via=null; x.a=(u===id?v:u); } }
+  });
+  BLOOD=BLOOD.filter(e=>e.a!==id && e.b!==id);
+  EMO=EMO.filter(e=>e.a!==id && e.b!==id);
+  const i=PEOPLE.findIndex(x=>x.id===id); if(i>=0) PEOPLE.splice(i,1);
+  if(S.hover===id) S.hover=null; if(S.focus===id) S.focus=null;
+  if(S.panel && (S.panel.a===id||S.panel.b===id)) S.panel=null;
+  hideTip(); render();
+}
+
 /* ── the V3.1 contact table (lightweight stub) ── */
 function renderTable(){
   /* sample nominations, and the delete-guard rule: a contact with legal
@@ -684,6 +737,16 @@ function render(){
       act.appendChild(bn); act.appendChild(be);
     }
     n.appendChild(act);
+
+    /* remove button on hover; the client is the plan's owner and can't be removed */
+    if(!p.client && !S.picking && !S.picker){
+      const rm=el('button','rm'); rm.title='Remove '+p.n; rm.setAttribute('aria-label','Remove '+p.n);
+      rm.innerHTML=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/>
+        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m5 0V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2"/></svg>`;
+      rm.onpointerdown=ev=>{ ev.stopPropagation(); openRemove(p.id); };
+      n.appendChild(rm);
+    }
 
     /* the four structure dots are always available on a hovered node */
     const mk=(axis,style,lblStyle)=>{
