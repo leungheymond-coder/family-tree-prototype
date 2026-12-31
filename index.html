@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Family tree, interaction prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+/* public copy: Inter replaces the licensed product font */
+
+:root{
+  /* canonical palette from design-identity.md, nothing invented */
+  --blue:#425DF6; --blue-dark:#1305B8; --blue-light:#DFE2FF;
+  --navy:#131935; --text:#000226; --grey:#7E84A3;
+  --surface:#F5F6FA; --white:#FFFFFF;
+  --success:#60C49D; --success-dark:#2E7D5F; --success-light:#E2F8EF;
+  --warning:#EE964B; --warning-light:#FFECDC; --orange-dark:#C95501;
+  --error:#F97068; --error-dark:#95211B; --error-light:#FFEBEA;
+  --border:rgba(126,132,163,.30);
+  --border-soft:rgba(126,132,163,.18);
+  --elev:0 4px 16px rgba(0,2,38,.10);
+  --elev-lg:0 20px 48px rgba(0,2,38,.12);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',sans-serif;background:var(--surface);color:var(--text);
+     font-weight:400;font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+
+/* Layout follows the advisor portal Figma frame: 220px nav + 1292px body = 1512px */
+.app{width:1292px;margin:24px auto;background:var(--white);border-radius:12px;
+     border:1px solid var(--border-soft);box-shadow:var(--elev-lg);overflow:hidden;display:flex}
+.main{min-width:0;flex:1}
+.side{width:220px;flex:none;border-right:1px solid var(--border-soft);padding:24px 0 16px;display:flex;flex-direction:column}
+.side .logo{width:136px;margin:0 0 0 20px}
+.side .team{padding:40px 16px 8px}
+.side .tl{font-size:12px;color:var(--grey)}
+.side .tn{font-size:12px;font-weight:600;text-transform:uppercase;display:flex;justify-content:space-between}
+.side nav{display:flex;flex-direction:column;gap:4px;padding:8px 0}
+.side nav a,.sidefoot a{font-size:14px;color:var(--text);padding:12px 16px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.side nav a.on{border:1px solid var(--blue);border-radius:0 8px 8px 0;margin-right:4px}
+.side .chev{color:var(--blue);font-size:18px;line-height:1}
+.side .count{background:var(--error);color:#fff;font-size:10px;border-radius:999px;padding:0 6px}
+.sidefoot{margin-top:auto}
+.side .me{display:flex;gap:8px;align-items:center;padding:8px 12px}
+.side .meav{width:36px;height:36px;border-radius:999px;background:var(--blue-light);color:var(--blue);font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.side .mn{font-size:16px;font-weight:600} .side .mr{font-size:12px;color:var(--grey)}
+.pagehead{padding:24px 24px 0 32px}
+.crumb a{font-size:16px;font-weight:600;color:var(--blue);border-bottom:1px solid var(--blue);cursor:pointer}
+.titlerow{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+.titlerow h2{font-size:32px;font-weight:600;line-height:1.3}
+.kebab{width:36px;height:36px;border:0;border-radius:8px;background:var(--surface);color:var(--blue);font-size:18px;cursor:pointer}
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--border-soft);padding:16px 24px 0}
+.tab{font-size:12px;font-weight:600;text-transform:uppercase;color:var(--text);line-height:16px;
+     padding:10px 16px;border-bottom:2px solid transparent;cursor:pointer}
+.tab.on{color:var(--blue);border-bottom-color:var(--blue)}
+.tab .dot2{display:inline-block;width:8px;height:8px;border-radius:9999px;background:var(--grey);margin-left:4px;vertical-align:middle}
+
+/* 1292 x 78 with the actions flush to the right edge, per the Figma */
+.banner{background:var(--white);box-shadow:0 4px 5px rgba(0,0,0,.10);
+        padding:8px 16px;display:flex;align-items:center;gap:16px;min-height:60px;position:relative;z-index:25}
+.banner .bleft{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.banner h1{font-size:20px;font-weight:500;line-height:1.35}
+.banner p{font-size:16px;color:var(--text);flex-basis:100%}
+.banner .right{margin-left:auto;display:flex;align-items:center;gap:16px}
+
+/* segmented control: rounded rect, never a pill — now the Tree/Table view switch */
+.seg{display:inline-flex;gap:4px;background:var(--surface);border-radius:8px;padding:4px}
+.seg button{font-family:inherit;font-size:16px;font-weight:600;padding:8px 12px;border:0;border-radius:6px;
+            background:transparent;color:var(--grey);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.seg button.on{background:var(--blue-light);color:var(--blue)}
+
+/* "Show advisor notes" layer toggle. Full-round is the sanctioned toggle exception. */
+.switch{display:inline-flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+.switch .track{width:40px;height:24px;border-radius:9999px;background:var(--grey);position:relative;transition:background .15s;flex:none}
+.switch.on .track{background:var(--blue)}
+.switch .knob{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:9999px;background:#fff;transition:left .15s;box-shadow:0 1px 2px rgba(0,2,38,.25)}
+.switch.on .knob{left:18px}
+.switch .swtext{display:flex;flex-direction:column;align-items:flex-end}
+.switch .lbl{font-size:16px;font-weight:400;color:var(--text);line-height:24px}
+.switch .sub{font-size:12px;color:var(--grey);line-height:16px}
+.switch .track{width:48px;height:28px}
+.switch .knob{width:24px;height:24px}
+.switch.on .knob{left:22px}
+.addc{position:absolute;right:16px;top:16px;z-index:20}
+.pills{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:8px}
+.pill{display:inline-flex;align-items:center;gap:4px;height:24px;padding:4px 8px;border-radius:4px;font-size:16px;color:var(--text);white-space:nowrap}
+.pill b{font-weight:600} .pill.med{background:#FEF1F0} .pill.emp{background:var(--warning-light)}
+
+.btn{font-family:inherit;font-size:16px;font-weight:600;border-radius:8px;padding:8px 16px;cursor:pointer;
+     border:1px solid var(--blue);background:var(--white);color:var(--blue);display:inline-flex;align-items:center;gap:8px}
+.btn.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+.btn.primary:hover{background:var(--blue-dark);border-color:var(--blue-dark)}
+.btn.ghost{border-color:transparent;color:var(--grey)}
+.btn.sm{font-size:12px;padding:4px 8px;border-radius:6px}
+
+/* ── legend, per the tree-mode design ── */
+/* the legend floats over the canvas; in flow it pushed the tree off screen when opened */
+.legendwrap{position:absolute;left:16px;top:16px;z-index:20}
+.legend{display:inline-block;border:1px solid var(--border-soft);border-radius:12px;background:var(--white);
+        box-shadow:var(--elev);overflow:hidden}
+.legend .lh{display:flex;align-items:center;gap:12px;padding:8px 16px;cursor:pointer;font-size:16px;font-weight:600;line-height:24px}
+.legend .lh svg{color:var(--blue);transition:transform .15s}
+.legend.open .lh svg{transform:rotate(90deg)}
+.legend .lb{display:none;padding:0 16px 16px;min-width:240px}
+.legend.open .lb{display:block}
+.legend .lrow{display:flex;align-items:center;gap:16px;padding:8px 0;font-size:16px;color:var(--grey)}
+.legend .shapes{display:flex;gap:8px}
+/* Glyphs are drawn as SVG. clip-path also clipped the Age badge nested inside it,
+   and gave the hexagon no reliable outline. */
+.gl{width:32px;height:32px;position:relative;flex:none}
+.gl svg{position:absolute;inset:0}
+.gl .agepill{position:absolute;right:-8px;bottom:-8px;background:var(--white);border-radius:4px;
+             font-size:10px;color:var(--text);padding:0 4px;box-shadow:var(--elev)}
+
+/* ── canvas, zoom and pan ── */
+.canvas{position:relative;margin:16px;height:800px;overflow:hidden;cursor:grab;touch-action:none}
+.canvas.grabbing{cursor:grabbing}
+.viewport{position:absolute;left:0;top:0;transform-origin:0 0}
+.stage{position:relative;width:1133px;height:786px}
+svg.wires{position:absolute;left:0;top:0;width:1133px;height:786px;overflow:visible;pointer-events:none}
+svg.wires path.hit{pointer-events:stroke;stroke:transparent;stroke-width:16;fill:none;cursor:pointer}
+
+/* ── contact table (V3.1 view — lightweight stub) ── */
+.tableview{margin:16px;border:1px solid var(--border-soft);border-radius:12px;overflow:hidden;display:none}
+.tableview.on{display:block}
+.tableview table{width:100%;border-collapse:collapse;font-size:16px}
+.tableview th{text-align:left;font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;
+              color:var(--grey);padding:16px 24px;background:var(--surface);border-bottom:1px solid var(--border-soft)}
+.tableview td{padding:16px 24px;border-bottom:1px solid var(--border-soft);color:var(--text)}
+.tableview tr:last-child td{border-bottom:0}
+.tableview .badge{font-size:12px;font-weight:600;color:var(--blue);background:var(--blue-light);border-radius:4px;padding:2px 8px}
+.tableview .muted{color:var(--grey)}
+.tableview .cap{padding:14px 24px;font-size:12px;color:var(--grey);background:var(--surface);border-top:1px solid var(--border-soft)}
+
+/* delete affordance for a structural line: appears on hover, 24px target */
+.binbtn{position:absolute;transform:translate(-50%,-50%);width:24px;height:24px;border-radius:6px;
+        background:var(--white);border:1px solid var(--border);box-shadow:var(--elev);
+        display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--error-dark);
+        z-index:35;padding:0}
+.binbtn:hover{background:var(--error-light);border-color:var(--error)}
+.node.dragging{cursor:grabbing;z-index:30}
+.zoomtag{position:absolute;right:8px;bottom:8px;font-size:12px;color:var(--grey);
+         background:var(--white);border:1px solid var(--border-soft);border-radius:6px;padding:4px 8px;z-index:30}
+
+/* ── person node ── */
+.node{position:absolute;width:160px;padding-top:8px;text-align:center;cursor:pointer;user-select:none;
+      border:1px solid transparent;border-radius:8px;transition:opacity .12s}
+.node .av{width:48px;height:48px;margin:0 auto;display:flex;align-items:center;justify-content:center;
+          font-size:16px;font-weight:600;color:var(--grey);position:relative}
+.node .av svg{position:absolute;inset:0}
+.node .av .ini{position:relative}
+.node .age{position:absolute;right:-8px;bottom:-4px;background:var(--white);border-radius:4px;
+           font-size:10px;font-weight:400;color:var(--text);padding:0 4px;z-index:2}
+.node .nm{font-size:16px;font-weight:600;color:var(--text);margin-top:8px;line-height:24px}
+.node .rl{font-size:12px;color:var(--grey);margin-top:4px}
+.node .rl b{font-weight:600;text-transform:uppercase}
+.node.card{background:var(--white);border-color:var(--border);box-shadow:var(--elev);padding-bottom:8px}
+.node.focus{border-color:var(--blue)}
+.node.eligible{border:1px dashed var(--blue);background:rgba(223,226,255,.25)}
+.node.eligible .nm{color:var(--blue)}
+.node.faded{opacity:.28}
+.node.unavailable{cursor:not-allowed}
+
+/* Dots and the action buttons live in the DOM permanently and are revealed by CSS.
+   Hover must never rebuild the stage: doing so replaced the element under the
+   cursor between mousedown and mouseup, so no click on a dot ever completed. */
+.node .act{margin-top:8px;opacity:0;pointer-events:none;transition:opacity .1s;
+           display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.node.card .act{opacity:1;pointer-events:auto}
+.node .dot{position:absolute;width:9px;height:9px;border-radius:9999px;background:var(--blue);
+           cursor:pointer;opacity:0;pointer-events:none;transition:opacity .1s}
+.node.card .dot{opacity:1;pointer-events:auto}
+.node .dot:hover{transform:scale(1.4)}
+.node .dotlbl{position:absolute;font-size:12px;color:var(--blue);white-space:nowrap;pointer-events:none}
+
+/* the tag is the hit target, not the 2px line */
+.tag{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:600;
+     padding:4px 8px;border-radius:4px;background:var(--white);cursor:pointer;white-space:nowrap;
+     display:flex;align-items:center;gap:8px;border:1px solid transparent}
+.tag:hover,.tag.on{border-color:currentColor}
+.tag .sd{width:8px;height:8px;border-radius:9999px;flex:none}
+.tag.close{color:var(--success-dark)} .tag.close:hover,.tag.close.on{background:var(--success-light)}
+.tag.distant{color:var(--orange-dark)} .tag.distant:hover,.tag.distant.on{background:var(--warning-light)}
+.tag.estranged{color:var(--error-dark)} .tag.estranged:hover,.tag.estranged.on{background:var(--error-light)}
+.tag.struct{color:var(--grey);cursor:default}
+.tag:not(.struct){display:none}
+.tag.faded{opacity:.22;pointer-events:none}
+
+/* description tooltip, shown on tag hover when a description exists */
+.tip{position:absolute;transform:translate(-50%,-100%);background:var(--navy);color:var(--white);
+     font-size:16px;line-height:1.5;padding:16px;border-radius:12px;max-width:320px;
+     pointer-events:none;z-index:50;box-shadow:var(--elev)}
+.tip::after{content:'';position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);
+     width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;
+     border-top:8px solid var(--navy)}
+
+.pop{position:absolute;background:var(--white);border:1px solid var(--border);border-radius:8px;
+     box-shadow:var(--elev);z-index:40}
+.hintbar{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;background:var(--white);
+         border:1px solid var(--border);border-radius:8px;box-shadow:var(--elev);
+         padding:12px 24px;font-size:16px;font-weight:500;z-index:40;display:flex;align-items:center;gap:16px}
+
+.panel{width:318px;padding:12px;border:1px solid var(--blue-light);border-radius:8px;
+       box-shadow:0 4px 2.5px rgba(19,25,53,.14);display:flex;flex-direction:column;gap:12px}
+.pop.panel .prow{margin-bottom:0;justify-content:space-between;min-height:32px}
+.pop.panel .pairname{font-weight:400}
+.pop.panel .del{color:var(--error);padding:0;width:34px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:8px}
+.cdots{display:flex;gap:16px;align-items:center;height:24px;padding-left:4px}
+.cdot{width:16px;height:16px;border-radius:9999px;border:0;padding:0;background:var(--c);cursor:pointer;
+      box-shadow:0 0 0 0 transparent;transition:box-shadow .1s}
+.cdot:hover{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--c)}
+.cdot.on{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--c)}
+.cdot:focus-visible{outline:2px solid var(--blue);outline-offset:4px}
+.pop.panel textarea.desc{margin-top:0;border-color:var(--grey);border-radius:4px;padding:4px 12px;line-height:24px;min-height:120px}
+.panel textarea.desc:disabled{background:var(--surface);cursor:not-allowed}
+.pop.panel .saved{margin-top:-8px}
+.panel .prow{display:flex;align-items:center;gap:8px;margin-bottom:12px;cursor:grab;touch-action:none}
+.panel .prow.grabbing{cursor:grabbing}
+/* Avatar-couple: two 24px tiles overlapping inside a 32px box, then the pair name */
+.panel .pair{width:32px;height:32px;position:relative;flex:none}
+.panel .pair span{position:absolute;top:0;width:24px;height:24px;border-radius:6px;
+                  font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.panel .pair span.back{left:8px;background:var(--surface);border:1px solid var(--border);color:var(--grey)}
+.panel .pair span.front{left:0;top:8px;background:var(--blue-light);color:var(--blue)}
+.panel .pairname{font-size:16px;font-weight:500;color:var(--text);white-space:nowrap;
+                 overflow:hidden;text-overflow:ellipsis}
+.panel .hint{font-size:12px;font-weight:600;color:var(--grey);margin-top:8px}
+.panel .del{margin-left:auto;border:0;background:none;cursor:pointer;color:var(--error-dark);padding:4px;border-radius:6px}
+.panel .del:hover{background:var(--error-light)}
+.select{width:100%;font-family:inherit;font-size:16px;padding:8px 12px;border:1px solid var(--border);
+        border-radius:6px;background:var(--white);color:var(--text);cursor:pointer;
+        display:flex;align-items:center;gap:8px;justify-content:space-between}
+.opts{margin-top:4px;border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.opt{padding:8px 12px;cursor:pointer;display:flex;gap:8px;align-items:flex-start}
+.opt:hover{background:var(--surface)}
+.opt .sd{width:8px;height:8px;border-radius:9999px;margin-top:4px;flex:none}
+.opt .ot{font-size:16px;font-weight:500} .opt .os{font-size:12px;color:var(--grey);display:block}
+textarea.desc{width:100%;margin-top:12px;font-family:inherit;font-size:16px;padding:8px 12px;
+     border:1px solid var(--border);border-radius:6px;resize:vertical;min-height:104px;color:var(--text)}
+textarea.desc:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-light)}
+.saved{font-size:12px;color:var(--success-dark);margin-top:4px;display:none}
+.saved.show{display:block}
+
+.picker{width:333px;padding:8px}
+.picker .rows{border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.prow2{display:flex;align-items:center;gap:12px;padding:12px;cursor:pointer;font-size:16px}
+.prow2:hover{background:var(--surface)}
+.prow2 .cb{width:20px;height:20px;border:1px solid var(--grey);border-radius:4px;flex:none;
+           display:flex;align-items:center;justify-content:center}
+.prow2.sel .cb{background:var(--blue);border-color:var(--blue)}
+.prow2 .av2{width:32px;height:32px;border-radius:9999px;background:var(--surface);border:1px solid var(--border);
+            font-size:12px;font-weight:600;color:var(--grey);display:flex;align-items:center;justify-content:center;flex:none}
+.prow2.new{background:var(--blue-light);color:var(--text);font-weight:500}
+.picker .field{margin-top:8px;font-size:16px;color:var(--grey);padding:8px 12px;
+               border:1px solid var(--border);border-radius:6px;display:flex;justify-content:space-between}
+.picker .foot{display:flex;justify-content:flex-end;margin-top:12px}
+
+.scrim{position:fixed;inset:0;background:rgba(19,25,53,.4);display:none;align-items:center;
+       justify-content:center;z-index:90}
+.scrim.open{display:flex}
+.modal{width:606px;background:var(--white);border-radius:12px;padding:24px}
+.modal h3{font-size:24px;font-weight:600;line-height:1.3}
+.modal .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:24px}
+.modal label{display:block;font-size:12px;color:var(--grey);margin-bottom:4px}
+.modal input,.modal select{width:100%;font-family:inherit;font-size:16px;padding:8px 12px;
+       border:1px solid var(--border);border-radius:6px;color:var(--text)}
+.modal .req{font-size:12px;color:var(--grey);margin-top:4px}
+.modal .acts{display:flex;justify-content:space-between;align-items:center;margin-top:32px}
+
+.rail{width:1292px;margin:0 auto 40px;display:flex;gap:16px}
+.rail .card2{flex:1;background:var(--white);border:1px solid var(--border-soft);border-radius:8px;padding:16px}
+.rail h4{font-size:12px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--blue);margin-bottom:8px}
+.rail p,.rail li{font-size:12px;line-height:1.55;color:var(--text)}
+.rail ol{margin-left:16px}
+.rail .k{font-weight:600}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="main">
+    <div class="banner">
+      <div class="bleft">
+        <h1 id="mtitle">Contacts</h1>
+        <div class="seg" id="viewseg">
+          <button id="vtree" class="on"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="3" r="2"/><circle cx="3" cy="13" r="2"/><circle cx="13" cy="13" r="2"/><path d="M8 5v3M3 11V8h10v3"/></svg>Family Tree</button>
+          <button id="vtable"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="2.5" width="13" height="11" rx="1"/><path d="M1.5 6.5h13M1.5 10h13M6 2.5v11"/></svg>Contact Table</button>
+        </div>
+        <p id="mdesc"></p>
+      </div>
+      <div class="right">
+        <div class="switch" id="notestoggle" title="Only your team can see this">
+          <span class="swtext"><span class="lbl">Show advisor notes</span><span class="sub">Only your team can see this. Your client never does.</span></span>
+          <span class="track"><span class="knob"></span></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="canvas" id="canvas">
+      <div class="viewport" id="viewport"><div class="stage" id="stage"></div></div>
+      <div class="zoomtag" id="zoomtag">100%</div>
+      <button class="btn addc" id="addcontact"><span style="font-size:20px;line-height:1;font-weight:400">+</span> Contact</button>
+      <div class="legendwrap">
+      <div class="legend" id="legend">
+        <div class="lh" id="legendhead">
+          <svg width="14" height="14" viewBox="0 0 12 12" fill="none"><path d="M4 2l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Legend
+        </div>
+        <div class="lb" id="legendbody"></div>
+      </div>
+      </div>
+    </div>
+
+    <div class="tableview" id="tableview"></div>
+  </div>
+</div>
+
+<div class="scrim" id="scrim">
+  <div class="modal">
+    <h3>New contact</h3>
+    <div class="grid">
+      <div><label>First name</label><input id="fname"><div class="req">Required</div></div>
+      <div><label>Middle name</label><input id="mname"><div class="req">Optional</div></div>
+      <div><label>Last name</label><input id="lname"><div class="req">Required</div></div>
+      <div><label>Last name at birth</label><input id="bname"><div class="req">Optional</div></div>
+    </div>
+    <div style="margin-top:24px">
+      <div style="font-size:16px;font-weight:600">Preferred pronouns</div>
+      <p style="font-size:16px;margin-top:4px">This helps ensure accuracy in legal documents and respects gender identity.</p>
+      <div class="seg" id="pronouns" style="margin-top:12px">
+        <button class="on" data-sh="sq">He/Him</button>
+        <button data-sh="ci">She/Her</button>
+        <button data-sh="hx">They/Them</button>
+      </div>
+    </div>
+    <div style="margin-top:24px">
+      <label>Relationship to Catelyn Stark</label>
+      <select id="rel"><option value="">Select a relationship</option><option value="child">Child</option>
+              <option value="parent">Parent</option><option value="spouse">Spouse</option>
+              <option value="other">Other</option></select>
+      <div class="req">Required</div>
+    </div>
+    <div class="acts">
+      <button class="btn ghost" id="mcancel">Cancel</button>
+      <button class="btn primary" id="msave">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="rail">
+  <div class="card2">
+    <h4>One canvas, two controls</h4>
+    <ol>
+      <li>The <span class="k">Tree / Table</span> switch changes the view: the tree, or every contact as a row.</li>
+      <li><span class="k">Show advisor notes</span> overlays the notes layer on the same tree. The structure never recedes; notes sit on top. Only your team sees this layer.</li>
+    </ol>
+  </div>
+  <div class="card2">
+    <h4>Create &amp; note</h4>
+    <ol>
+      <li>Hover a person to see the four connector dots. With <span class="k">Show advisor notes</span> on, the card also shows <span class="k">Add note</span> and <span class="k">Add emotion link</span>.</li>
+      <li>Dots add family: parent, child, spouse. Click a dot, tick a contact, then <span class="k">Create connection</span>.</li>
+      <li>With <span class="k">Show advisor notes</span> on, use <span class="k">Add emotion link</span>, then click the second person. Click a coloured line to pick a colour and add a note.</li>
+    </ol>
+  </div>
+  <div class="card2">
+    <h4>Canvas &amp; accessibility</h4>
+    <p><span class="k">Scroll to zoom, drag the background to pan.</span> Double-click the background to reset the view.</p>
+    <p style="margin-top:8px"><span class="k">Coloured lines:</span> green for good, orange for ordinary or one to watch, red for conflict or no contact.</p>
+  </div>
+</div>
+
+<script>
+/* shape encodes gender, matching the legend and the Figma nodes */
+const PEOPLE = [
+  {id:'minisa', n:'Minisa Whent', role:'PARENT',     loc:'Ontario', age:30, ini:'MW', sh:'ci', x:297, y:60},
+  {id:'hoster', n:'Hoster Tully', role:'PARENT',     loc:'Ontario', age:30, ini:'HT', sh:'sq', x:587, y:60},
+  {id:'catelyn',n:'Catelyn Stark',role:'CLIENT',     loc:'Ontario', age:62, ini:'CS', sh:'ci', x:442, y:272, client:true},
+  {id:'eddard', n:'Eddard Stark', role:'SPOUSE',     loc:'Alberta', age:67, ini:'ES', sh:'sq', x:933, y:272},
+  {id:'sansa',  n:'Sansa Stark',  role:'CHILD',      loc:'Ontario', age:30, ini:'SS', sh:'ci', x:444, y:610},
+  {id:'arya',   n:'Arya Stark',   role:'CHILD',      loc:'Ontario', age:22, ini:'AS', sh:'ci', x:662, y:608},
+  {id:'john',   n:'John Snow',    role:'STEPCHILD',  loc:'Ontario', age:33, ini:'JS', sh:'hx', x:938, y:608}
+];
+const NW=160, AV_CY=8+24, STACK=108;
+/* note pills from the Figma: counts per category, shown on the notes layer */
+const PILL_MED='<span class="pill med"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#F97068" stroke-width="1.3" stroke-linecap="round"><path d="M3 1.5v3a2 2 0 0 0 4 0v-3M5 6.5v1.5a2.5 2.5 0 0 0 5 0V7"/><circle cx="10" cy="5.5" r="1.2"/></svg>Medical <b>2</b></span>';
+const PILL_EMP='<span class="pill emp"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#EE964B" stroke-width="1.3"><rect x="1.5" y="4" width="9" height="6" rx="1"/><path d="M4.5 4V2.8h3V4"/></svg>Employment <b>1</b></span>';
+const NOTES = {minisa:PILL_MED+PILL_EMP, hoster:PILL_MED+PILL_EMP};
+/* lines leave from below the pills when they show */
+const stackOf = p => STACK + (S.notes && NOTES[p.id] ? 64 : 0);
+
+let BLOOD = [
+  {a:'minisa', b:'hoster',  kind:'couple'},
+  {a:'minisa', b:'catelyn', kind:'child', via:'minisa-hoster'},
+  {a:'catelyn',b:'eddard',  kind:'couple'},
+  {a:'catelyn',b:'sansa',   kind:'child', via:'catelyn-eddard'},
+  {a:'catelyn',b:'arya',    kind:'child', via:'catelyn-eddard'},
+  {a:'eddard', b:'john',    kind:'child'}
+];
+
+/* Status colours use the DS main hexes (2026-12-30): success #60C49D,
+   warning #EE964B, estranged #F97068, matching the advisor portal Figma. */
+const STATUS = {
+  close:    {label:'Close',     dot:'#60C49D', help:'Supportive, positive relationship'},
+  distant:  {label:'Distant',   dot:'#EE964B', help:'Tension or infrequent interaction'},
+  estranged:{label:'Estranged', dot:'#F97068', help:'No contact, relationship cut off'}
+};
+
+let EMO = [
+  {a:'minisa', b:'catelyn', st:'close',     d:''},
+  {a:'hoster', b:'catelyn', st:'distant',   d:''},
+  {a:'catelyn',b:'eddard',  st:'estranged', d:'No contact since the divorce in 2023. Declines all invitations.'},
+  {a:'catelyn',b:'sansa',   st:'close',     d:''},
+  {a:'catelyn',b:'arya',    st:'close',     d:''},
+  {a:'eddard', b:'arya',    st:'close',     d:''},
+  {a:'eddard', b:'john',    st:'close',     d:''},
+  {a:'arya',   b:'john',    st:'distant',   d:'Rarely speak since the estate dispute.'}
+];
+
+/* view: 'tree' | 'table' · notes: the advisor-notes layer toggle (was the old
+   "Family dynamics" mode; it is now an overlay on the same canvas, not a mode) */
+const S = {view:'tree', notes:false, hover:null, hoverEmo:null, focus:null, picking:null, picker:null,
+           panel:null, panelPos:null, ddOpen:false, selected:[], legend:false};
+const VIEW = {z:1, x:0, y:0};
+
+const P  = id => PEOPLE.find(p=>p.id===id);
+const key= (a,b)=>[a,b].sort().join('~');
+const emoFor=(a,b)=>EMO.find(e=>key(e.a,e.b)===key(a,b));
+const el =(t,c)=>{const n=document.createElement(t); if(c)n.className=c; return n;};
+const cx = p => p.x + NW/2;
+const cyAv = p => p.y + AV_CY;
+const couplePoint=(a,b)=>({x:(cx(P(a))+cx(P(b)))/2, y:cyAv(P(a))});
+const titleCase = s => s.charAt(0)+s.slice(1).toLowerCase();
+
+/* ── connectors: smooth curves, diamond ends ── */
+function bloodPaths(){
+  const out=[];
+  for(const e of BLOOD.filter(x=>x.kind==='couple')){
+    const A=P(e.a),B=P(e.b); const [L,R]=cx(A)<cx(B)?[A,B]:[B,A];
+    out.push({d:`M ${cx(L)+28} ${cyAv(L)} L ${cx(R)-28} ${cyAv(R)}`,
+              ends:[[cx(L)+28,cyAv(L)],[cx(R)-28,cyAv(R)]],
+              mid:{x:(cx(L)+cx(R))/2,y:cyAv(L)}, e, bi:BLOOD.indexOf(e)});
+  }
+  const groups={};
+  for(const e of BLOOD.filter(x=>x.via)) (groups[e.via] = groups[e.via]||[]).push(e);
+  for(const via in groups){
+    const [pa,pb]=via.split('-');
+    const cp=couplePoint(pa,pb), jy=cp.y+48;
+    out.push({d:`M ${cp.x} ${cp.y} L ${cp.x} ${jy}`, ends:[], e:{kind:'stub'}, bi:null});
+    for(const e of groups[via]){
+      const C=P(e.b), ct=C.y+2, dy=ct-jy;
+      out.push({d:`M ${cp.x} ${jy} C ${cp.x} ${jy+dy*.55} ${cx(C)} ${jy+dy*.42} ${cx(C)} ${ct}`,
+                ends:[[cx(C),ct]], e, bi:BLOOD.indexOf(e)});
+    }
+  }
+  for(const e of BLOOD.filter(x=>x.kind==='child' && !x.via)){
+    const A=P(e.a),B=P(e.b);
+    const fy=A.y+stackOf(A), ty=B.y+2, dy=ty-fy;
+    out.push({d:`M ${cx(A)} ${fy} C ${cx(A)} ${fy+dy*.5} ${cx(B)} ${ty-dy*.5} ${cx(B)} ${ty}`,
+              ends:[[cx(A),fy],[cx(B),ty]], e, bi:BLOOD.indexOf(e)});
+  }
+  return out;
+}
+function emoPath(a,b,i){
+  const A=P(a),B=P(b); const [L,R]=cx(A)<=cx(B)?[A,B]:[B,A];
+  if(Math.abs(A.y-B.y)<12){
+    /* same row: a straight line between the two people, as in the Figma */
+    const y=cyAv(L);
+    return {d:`M ${cx(L)+28} ${y} L ${cx(R)-28} ${y}`,
+            ends:[[cx(L)+28,y],[cx(R)-28,y]], mid:{x:(cx(L)+cx(R))/2,y:y}};
+  }
+  const [T,Bo]=A.y<B.y?[A,B]:[B,A];
+  const side=cx(T)<=cx(Bo)?1:-1;
+  const mx=(cx(T)+cx(Bo))/2 + side*(78+(i%2)*30);
+  const fy=T.y+stackOf(T), stagger=(i%2?26:-26);
+  return {d:`M ${cx(T)} ${fy} C ${mx} ${fy+60} ${mx} ${Bo.y-40} ${cx(Bo)} ${Bo.y+2}`,
+          ends:[[cx(T),fy],[cx(Bo),Bo.y+2]], mid:{x:mx-side*4, y:(fy+Bo.y)/2+stagger}};
+}
+const diamond=(x,y,f)=>`<rect x="${x-3.5}" y="${y-3.5}" width="7" height="7" fill="${f}" transform="rotate(45 ${x} ${y})"/>`;
+
+/* Wires are built separately from nodes so a node drag can redraw only the
+   connectors. Rebuilding nodes mid-drag would destroy the element being dragged. */
+const MIDS={};
+function wiresHTML(_structPrimary, emo){
+  let svg='';
+  /* structure is always solid now — it is the primary layer, notes sit on top */
+  const col = 'rgba(126,132,163,.55)';
+  /* family lines step back to 38% when the notes layer is on */
+  svg+=`<g class="bloodlines" opacity="${S.notes ? 0.38 : 1}">`;
+  for(const bp of bloodPaths()){
+    svg+=`<path d="${bp.d}" stroke="${col}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
+    bp.ends.forEach(([x,y])=>svg+=diamond(x,y,col));
+    if(bp.bi!=null) svg+=`<path class="hit" data-blood="${bp.bi}" d="${bp.d}"/>`;
+  }
+  svg+=`</g>`;
+  emo.forEach((e,i)=>{
+    const g=emoPath(e.a,e.b,i), st=STATUS[e.st], c2=st?st.dot:'#7E84A3';
+    MIDS[key(e.a,e.b)]=g.mid;
+    /* line and its diamond ends share one group so they dim together */
+    svg+=`<g class="emogroup" data-emo="${key(e.a,e.b)}">`;
+    svg+=`<path class="emoline" data-emo="${key(e.a,e.b)}" d="${g.d}" stroke="${c2}" stroke-width="2"
+           fill="none" stroke-linecap="round" ${st?'':'stroke-dasharray="5 4"'}/>`;
+    if(st) g.ends.forEach(([x,y])=>svg+=diamond(x,y,c2));
+    svg+=`</g>`;
+    /* the line itself is a hit target, so line and tag behave as one control */
+    svg+=`<path class="hit" data-emohit="${key(e.a,e.b)}" d="${g.d}"/>`;
+  });
+  return svg;
+}
+function redrawWires(){
+  let emo = S.notes ? EMO.slice() : [];
+  if(S.panel && !emoFor(S.panel.a,S.panel.b)) emo=emo.concat([{a:S.panel.a,b:S.panel.b,st:null,d:''}]);
+  const svg=document.querySelector('svg.wires');
+  if(svg) svg.innerHTML=wiresHTML(true,emo);
+  document.querySelectorAll('.tag[data-emo]').forEach(t=>{
+    const m=MIDS[t.dataset.emo]; if(m){ t.style.left=m.x+'px'; t.style.top=m.y+'px'; }
+  });
+  bindWireHits();
+  applyHover();
+}
+
+/* ── remove a structural line: hover the line, click the bin ── */
+let binTimer=null;
+function hideBin(){ const b=document.getElementById('binbtn'); if(b) b.remove(); }
+function scheduleHideBin(){ clearTimeout(binTimer); binTimer=setTimeout(hideBin,200); }
+function showBin(bi, pathEl){
+  clearTimeout(binTimer); hideBin();
+  let pt;
+  try { const L=pathEl.getTotalLength(); pt=pathEl.getPointAtLength(L/2); }
+  catch(e){ return; }
+  const b=document.createElement('button');
+  b.className='binbtn'; b.id='binbtn'; b.title='Remove connection';
+  b.style.left=pt.x+'px'; b.style.top=pt.y+'px';
+  b.innerHTML=`<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/>
+    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m5 0V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2"/></svg>`;
+  b.onpointerdown=ev=>{ ev.stopPropagation(); deleteBlood(bi); };
+  b.onmouseenter=()=>clearTimeout(binTimer);
+  b.onmouseleave=scheduleHideBin;
+  document.getElementById('stage').appendChild(b);
+}
+function bindWireHits(){
+  document.querySelectorAll('svg.wires path.hit[data-blood]').forEach(p=>{
+    p.onmouseenter=()=>showBin(parseInt(p.dataset.blood,10), p);
+    p.onmouseleave=scheduleHideBin;
+  });
+  document.querySelectorAll('svg.wires path.hit[data-emohit]').forEach(p=>{
+    const k=p.dataset.emohit, [a,b]=k.split('~');
+    p.onmouseenter=()=>{
+      setEmoHover(k);
+      const r=emoFor(a,b), m=MIDS[k];
+      if(r && r.d && m) showTip(m.x, m.y-16, r.d);
+    };
+    p.onmouseleave=()=>{ clearEmoHover(); hideTip(); };
+    p.onpointerdown=ev=>{ ev.stopPropagation(); openPanelFor(a,b); };
+  });
+}
+
+/* line and tag share one entry point */
+function openPanelFor(a,b){
+  S.panel={a,b}; S.ddOpen=false; S.picking=null; S.hoverEmo=null; hideTip(); render();
+}
+
+/* a small grace period stops a flicker when the pointer travels line to tag */
+let emoHoverTimer=null;
+function setEmoHover(k){
+  clearTimeout(emoHoverTimer);
+  if(S.hoverEmo!==k){ S.hoverEmo=k; applyHover(); }
+}
+function clearEmoHover(){
+  clearTimeout(emoHoverTimer);
+  emoHoverTimer=setTimeout(()=>{ S.hoverEmo=null; applyHover(); }, 90);
+}
+function deleteBlood(bi){
+  const e=BLOOD[bi]; if(!e) return;
+  /* deleting a couple line must not orphan their children: reattach to one parent */
+  if(e.kind==='couple'){
+    const v1=e.a+'-'+e.b, v2=e.b+'-'+e.a;
+    BLOOD.forEach(x=>{ if(x.via===v1||x.via===v2){ x.via=null; x.a=e.a; } });
+  }
+  BLOOD.splice(bi,1);
+  hideBin(); render();
+}
+
+/* ── the V3.1 contact table (lightweight stub) ── */
+function renderTable(){
+  /* sample nominations, and the delete-guard rule: a contact with legal
+     nominations cannot be deleted */
+  const NOM={catelyn:'Executor, Beneficiary', sansa:'Beneficiary', arya:'Beneficiary',
+             john:'Beneficiary', eddard:'', minisa:'', hoster:''};
+  const rows=PEOPLE.map(p=>{
+    const nom=NOM[p.id]||'';
+    const cell = nom
+      ? `<span class="badge">${nom}</span><span class="muted"> · can't delete</span>`
+      : `<span class="muted">None</span>`;
+    return `<tr><td>${p.n}</td><td>${titleCase(p.role)}</td><td>${p.loc}</td>`+
+           `<td>${p.age||'<span class="muted">—</span>'}</td><td>${cell}</td></tr>`;
+  }).join('');
+  document.getElementById('tableview').innerHTML=
+    `<table><thead><tr><th style="width:26%">Name</th><th style="width:18%">Relation</th>`+
+    `<th style="width:18%">Location</th><th style="width:10%">Age</th><th style="width:28%">Nominations</th></tr></thead>`+
+    `<tbody>${rows}</tbody></table>`+
+    `<div class="cap">Every contact as a row, including non-family (friend, ex-spouse, pet). Relationship to the client is edited here. (Shown as a stub.)</div>`;
+}
+
+/* ── full render: only for real state changes, never for hover ── */
+function render(){
+  const table = S.view==='table';
+  const notes = S.notes;
+
+  /* banner controls */
+  document.getElementById('vtree').className  = table?'':'on';
+  document.getElementById('vtable').className = table?'on':'';
+  document.getElementById('notestoggle').className = 'switch'+(notes?' on':'');
+  document.getElementById('mtitle').textContent = 'Contacts';
+  document.getElementById('mdesc').textContent = table
+    ? "Every contact as a row, including non-family. A contact with legal nominations can't be deleted."
+    : '';
+  document.getElementById('mdesc').style.display = table ? '' : 'none';
+
+  const canvasEl=document.getElementById('canvas'), tableEl=document.getElementById('tableview');
+  if(table){
+    canvasEl.style.display='none';
+    tableEl.classList.add('on');
+    renderTable();
+    return;
+  }
+  canvasEl.style.display='';
+  tableEl.classList.remove('on');
+
+  const stage=document.getElementById('stage');
+  const dead=document.querySelectorAll('.hintbar'); dead.forEach(d=>d.remove());
+
+  let emo = notes ? EMO.slice() : [];
+  if(S.panel && !emoFor(S.panel.a,S.panel.b)) emo=emo.concat([{a:S.panel.a,b:S.panel.b,st:null,d:''}]);
+
+  stage.innerHTML=`<svg class="wires">${wiresHTML(true,emo)}</svg>`;
+
+  /* structural relationship tags are always present — structure is the primary layer */
+  for(const bp of bloodPaths()) if(bp.e.label && bp.mid){
+    const t=el('div','tag struct'); t.style.left=bp.mid.x+'px'; t.style.top=bp.mid.y+'px';
+    t.textContent=bp.e.label; stage.appendChild(t);
+  }
+
+  /* emotion tags come from the notes layer (or a panel opened for a pair) */
+  emo.forEach((e,i)=>{
+    const st=STATUS[e.st]; if(!st) return;
+    const g=emoPath(e.a,e.b,i);
+    const t=el('div','tag '+e.st+(S.panel&&key(S.panel.a,S.panel.b)===key(e.a,e.b)?' on':''));
+    t.dataset.emo=key(e.a,e.b);
+    t.style.left=g.mid.x+'px'; t.style.top=g.mid.y+'px';
+    t.innerHTML=`<span class="sd" style="background:${st.dot}"></span>${st.label}`;
+    t.onpointerdown=ev=>{ ev.stopPropagation(); openPanelFor(e.a,e.b); };
+    t.onmouseenter=()=>{
+      setEmoHover(key(e.a,e.b));
+      const r=emoFor(e.a,e.b); if(r && r.d) showTip(g.mid.x, g.mid.y-16, r.d);
+    };
+    t.onmouseleave=()=>{ clearEmoHover(); hideTip(); };
+    stage.appendChild(t);
+  });
+
+  for(const p of PEOPLE){
+    const n=el('div','node'); n.dataset.id=p.id;
+    if(p.client) n.classList.add('client');
+    n.style.left=p.x+'px'; n.style.top=p.y+'px';
+    n.innerHTML=`<div class="av">${shapeSVG(p.sh,48,p.client)}<span class="ini">${p.ini}</span>${p.age!==''&&p.age!=null?`<span class="age">${p.age}</span>`:''}</div>
+                 <div class="nm">${p.n}</div>
+                 <div class="rl"><b>${p.role}</b> | ${p.loc}</div>
+                 ${S.notes && NOTES[p.id] ? `<div class="pills">${NOTES[p.id]}</div>` : ''}`;
+
+    /* reconciled hover (2026-09-18): four dots + Add note + Add emotion link */
+    const act=el('div','act');
+    if(S.picking && S.picking.from===p.id){
+      const h=el('div'); h.style.cssText='font-size:12px;font-weight:600;color:var(--blue);background:var(--blue-light);border-radius:6px;padding:4px 8px';
+      h.textContent='Select the second person'; act.appendChild(h);
+    } else if(S.notes){
+      /* note actions only on the notes layer */
+      const bn=el('button','btn sm'); bn.textContent='Add note';
+      bn.onpointerdown=ev=>{ ev.stopPropagation(); S.notes=true; S.focus=p.id; render(); };
+      const be=el('button','btn sm'); be.textContent='Add emotion link';
+      be.onpointerdown=ev=>{ ev.stopPropagation(); S.notes=true; S.picking={from:p.id}; S.focus=p.id; S.panel=null; render(); };
+      act.appendChild(bn); act.appendChild(be);
+    }
+    n.appendChild(act);
+
+    /* the four structure dots are always available on a hovered node */
+    const mk=(axis,style,lblStyle)=>{
+      const d=el('div','dot'); Object.assign(d.style,style);
+      d.onpointerdown=ev=>{ ev.stopPropagation(); S.picker={axis,from:p.id}; S.selected=[]; S.focus=p.id; render(); };
+      d.onmouseenter=()=>{ const l=el('div','dotlbl'); l.dataset.tmp='1';
+        l.textContent='Connect '+axis; Object.assign(l.style,lblStyle); n.appendChild(l); };
+      d.onmouseleave=()=>{ const l=n.querySelector('[data-tmp]'); if(l)l.remove(); };
+      n.appendChild(d);
+    };
+    mk('parent',{left:'50%',top:'-5px',transform:'translateX(-50%)'},{left:'50%',top:'-24px',transform:'translateX(-50%)'});
+    mk('child', {left:'50%',bottom:'-5px',transform:'translateX(-50%)'},{left:'50%',bottom:'-24px',transform:'translateX(-50%)'});
+    mk('spouse',{right:'-5px',top:AV_CY+'px'},{right:'-100px',top:(AV_CY-8)+'px'});
+    mk('spouse',{left:'-5px',top:AV_CY+'px'},{left:'-100px',top:(AV_CY-8)+'px'});
+
+    n.onmouseenter=()=>{ if(!S.picker && !S.panel){ S.hover=p.id; applyHover(); } };
+    n.onmouseleave=()=>{ if(S.hover===p.id){ S.hover=null; applyHover(); } };
+
+    /* drag to reposition. A drag is not a click, and the threshold keeps
+       picking a target from turning into an accidental move. */
+    let nd=null;
+    n.onpointerdown=ev=>{
+      ev.stopPropagation();
+      hideBin();
+      nd={sx:ev.clientX, sy:ev.clientY, ox:p.x, oy:p.y, moved:false};
+      try { n.setPointerCapture(ev.pointerId); } catch(e){}
+    };
+    n.onpointermove=ev=>{
+      if(!nd) return;
+      const dx=(ev.clientX-nd.sx)/VIEW.z, dy=(ev.clientY-nd.sy)/VIEW.z;
+      if(!nd.moved && Math.abs(dx)<4 && Math.abs(dy)<4) return;
+      nd.moved=true; n.classList.add('dragging');
+      p.x=Math.round(nd.ox+dx); p.y=Math.round(nd.oy+dy);
+      n.style.left=p.x+'px'; n.style.top=p.y+'px';
+      redrawWires();
+    };
+    n.onpointerup=ev=>{
+      const dragged = nd && nd.moved;
+      nd=null; n.classList.remove('dragging');
+      if(dragged){ render(); return; }
+      if(S.picking && S.picking.from!==p.id){
+        if(emoFor(S.picking.from, p.id)) return;      /* unavailable: already connected */
+        const from=S.picking.from; S.picking=null; S.focus=null;
+        EMO.push({a:from,b:p.id,st:null,d:''});
+        S.panel={a:from,b:p.id}; S.ddOpen=true; render(); return;
+      }
+      S.focus = S.focus===p.id ? null : p.id; render();
+    };
+    n.onpointercancel=()=>{ nd=null; n.classList.remove('dragging'); };
+    stage.appendChild(n);
+  }
+
+  if(S.picker) stage.appendChild(buildPicker());
+  if(S.panel){
+    const pw=buildPanel(); stage.appendChild(pw);
+    if(pw.dataset.anchorY) pw.style.top=Math.max(8, parseFloat(pw.dataset.anchorY)-16-pw.offsetHeight)+'px';
+  }
+  if(S.picking){
+    const h=el('div','hintbar');
+    h.innerHTML='<span>Select the second person</span>';
+    const c=el('button','btn ghost sm'); c.textContent='Cancel';
+    c.onpointerdown=ev=>{ ev.stopPropagation(); S.picking=null; S.focus=null; render(); };
+    h.appendChild(c);
+    document.getElementById('canvas').appendChild(h);
+  }
+
+  renderLegend();
+  bindWireHits();
+  applyHover();
+}
+
+/* ── creating a contact ──
+   Save used to only close the modal, so a new contact never appeared. */
+function openModal(ctx){
+  S.modalCtx = ctx || null;
+  ['fname','mname','lname','bname'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('rel').value = ctx && ctx.axis && ctx.axis!=='other' ? ctx.axis : '';
+  document.getElementById('scrim').classList.add('open');
+  document.getElementById('fname').focus();
+}
+function closeModal(){ document.getElementById('scrim').classList.remove('open'); S.modalCtx=null; }
+
+function freeSlot(x,y){
+  const clash = () => PEOPLE.some(p => Math.abs(p.x-x)<180 && Math.abs(p.y-y)<170);
+  let guard=0;
+  while(clash() && guard++<12) x += 200;
+  return {x:Math.max(8, Math.min(1133-NW-8, x)), y:Math.max(8, y)};
+}
+
+function addContact(){
+  const first=(document.getElementById('fname').value||'').trim();
+  const last =(document.getElementById('lname').value||'').trim();
+  if(!first || !last){                                   /* Required means required */
+    document.getElementById(first?'lname':'fname').focus();
+    return;
+  }
+  const shBtn=document.querySelector('#pronouns button.on');
+  const sh=shBtn ? shBtn.dataset.sh : 'ci';
+  const axis=document.getElementById('rel').value || (S.modalCtx && S.modalCtx.axis) || 'other';
+  const anchor = S.modalCtx && S.modalCtx.from ? P(S.modalCtx.from) : P('catelyn');
+
+  let want;
+  if(axis==='parent')      want={x:anchor.x,     y:anchor.y-212};
+  else if(axis==='child')  want={x:anchor.x+200, y:anchor.y+212};
+  else if(axis==='spouse') want={x:anchor.x+200, y:anchor.y};
+  else                     want={x:anchor.x+200, y:anchor.y+212};
+  const pos=freeSlot(want.x, want.y);
+
+  const id='p'+(PEOPLE.length+1);
+  PEOPLE.push({ id, n:first+' '+last, role:axis.toUpperCase(), loc:'Ontario', age:'',
+                ini:(first[0]+last[0]).toUpperCase(), sh, x:pos.x, y:pos.y });
+
+  if(axis==='parent')      BLOOD.push({a:id, b:anchor.id, kind:'child'});
+  else if(axis==='child')  BLOOD.push({a:anchor.id, b:id, kind:'child'});
+  else if(axis==='spouse') BLOOD.push({a:anchor.id, b:id, kind:'couple'});
+
+  closeModal();
+  S.picker=null; S.selected=[]; S.focus=id;
+  render();
+}
+
+/* the picker's primary action has to actually connect the ticked contacts */
+function createConnection(){
+  const {axis, from} = S.picker;
+  for(const id of S.selected){
+    if(axis==='parent')      BLOOD.push({a:id, b:from, kind:'child'});
+    else if(axis==='child')  BLOOD.push({a:from, b:id, kind:'child'});
+    else                     BLOOD.push({a:from, b:id, kind:'couple'});
+  }
+  S.picker=null; S.selected=[]; S.focus=null; render();
+}
+
+/* ── description tooltip ── */
+function showTip(x,y,text){
+  hideTip();
+  if(S.panel) return;                     /* the bubble already shows the note */
+  const t=el('div','tip'); t.id='tip';
+  t.style.left=x+'px'; t.style.top=y+'px';
+  t.textContent=text;                     /* textContent, never innerHTML: this is user-entered */
+  document.getElementById('stage').appendChild(t);
+}
+function hideTip(){ const t=document.getElementById('tip'); if(t) t.remove(); }
+
+/* ── hover: class toggles only, so nothing under the cursor is destroyed ── */
+function related(id, subj){
+  if(id===subj) return true;
+  return EMO.some(e=>(e.a===subj&&e.b===id)||(e.b===subj&&e.a===id));
+}
+function applyHover(){
+  if(S.view==='table') return;
+  /* dimming only happens on the notes layer; the structure never recedes */
+  const conn=(S.notes && !S.picking && !S.panel) ? S.hoverEmo : null;
+  const pair=conn ? conn.split('~') : null;
+  const subj=(S.notes && !S.picking && !S.panel && !conn) ? (S.focus||S.hover) : null;
+  document.querySelectorAll('.node').forEach(n=>{
+    const id=n.dataset.id;
+    /* a person who already holds a status with the source cannot be picked again:
+       edit that one from its tag instead */
+    const isSource = !!(S.picking && S.picking.from===id);
+    const already  = !!(S.picking && !isSource && emoFor(S.picking.from, id));
+    const eligible = !!(S.picking && !isSource && !already);
+    n.classList.toggle('card', S.hover===id || S.focus===id);
+    n.classList.toggle('focus', S.focus===id);
+    n.classList.toggle('eligible', eligible);
+    n.classList.toggle('unavailable', already);
+    const off = pair ? !pair.includes(id) : (subj ? !related(id,subj) : false);
+    n.classList.toggle('faded', off || already);
+  });
+  const dimmed = k => {
+    const [a,b]=k.split('~');
+    if(conn) return k!==conn;
+    return !!(subj && a!==subj && b!==subj);
+  };
+  document.querySelectorAll('.emogroup').forEach(g=>{
+    g.setAttribute('opacity', dimmed(g.dataset.emo) ? '.18' : '1');
+  });
+  document.querySelectorAll('.tag[data-emo]').forEach(t=>{
+    t.classList.toggle('faded', dimmed(t.dataset.emo));
+  });
+}
+
+/* ── picker ── */
+function buildPicker(){
+  const from=P(S.picker.from);
+  const wrap=el('div','pop picker');
+  const H=268, CANVAS=800, below=from.y+150;
+  wrap.style.top =(below+H<CANVAS ? below : Math.max(8, from.y-H+40))+'px';
+  wrap.style.left=Math.min(1133-341, Math.max(8, from.x-180))+'px';
+  wrap.onpointerdown=e=>e.stopPropagation();
+
+  const rows=el('div','rows');
+  PEOPLE.filter(p=>p.id!==S.picker.from).slice(0,3).forEach(p=>{
+    const r=el('div','prow2'+(S.selected.includes(p.id)?' sel':''));
+    r.innerHTML=`<span class="cb">${S.selected.includes(p.id)?'<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 6.5l2.5 2.5 4.5-5" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>':''}</span>
+                 <span class="av2">${p.ini}</span><span>${p.n}</span>`;
+    r.onpointerdown=ev=>{ ev.stopPropagation();
+      S.selected = S.selected.includes(p.id) ? S.selected.filter(x=>x!==p.id) : [...S.selected,p.id];
+      render(); };
+    rows.appendChild(r);
+  });
+  const nu=el('div','prow2 new');
+  nu.innerHTML=`<span class="cb" style="border:0;background:var(--white);border-radius:9999px">+</span><span>Create new contact</span>`;
+  nu.onpointerdown=ev=>{ ev.stopPropagation(); openModal({axis:S.picker.axis, from:S.picker.from}); };
+  rows.appendChild(nu);
+  wrap.appendChild(rows);
+
+  const f=el('div','field');
+  f.innerHTML=`<span>Select or search for a ${S.picker.axis}</span><span style="color:var(--blue)">⌃</span>`;
+  wrap.appendChild(f);
+
+  const foot=el('div','foot');
+  const b=el('button','btn primary sm'); b.textContent='Create connection';
+  b.onpointerdown=ev=>{ ev.stopPropagation(); createConnection(); };
+  foot.appendChild(b); wrap.appendChild(foot);
+  return wrap;
+}
+
+/* ── connection bubble: the single edit surface for an emotion note ── */
+function buildPanel(){
+  const {a,b}=S.panel;
+  const rec=emoFor(a,b)||{a,b,st:null,d:''};
+  const st=STATUS[rec.st];
+  const wrap=el('div','pop panel');
+  /* anchored to the tag it belongs to; overlapping a node is acceptable here.
+     Once dragged, the position is remembered for that pair. */
+  const pk=key(a,b), m=MIDS[pk], PW=316;
+  const kept = S.panelPos && S.panelPos.k===pk ? S.panelPos : null;
+  wrap.style.left=(kept ? kept.x : (m ? Math.max(8, Math.min(1133-PW-8, m.x-PW/2)) : 610))+'px';
+  wrap.style.top =(kept ? kept.y : (m ? Math.max(8, m.y+20) : 150))+'px';
+  /* opens above the line where the tooltip sits; render() sets the final top once its height is known */
+  if(!kept && m) wrap.dataset.anchorY=m.y;
+  wrap.onpointerdown=e=>e.stopPropagation();
+
+  const row=el('div','prow');
+  row.innerHTML=`<span class="pairname">${P(a).n} &amp; ${P(b).n}</span>`;
+  const del=el('button','del'); del.title='Remove emotion';
+  del.innerHTML=`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+    stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/>
+    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m5 0V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2"/></svg>`;
+  del.onpointerdown=ev=>{ ev.stopPropagation(); EMO=EMO.filter(e=>key(e.a,e.b)!==key(a,b)); S.panel=null; S.panelPos=null; render(); };
+  row.appendChild(del); wrap.appendChild(row);
+
+  /* the header row is the drag handle, so the controls below stay clickable */
+  let pd=null;
+  row.onpointerdown=ev=>{
+    if(ev.target.closest('.del')) return;
+    ev.stopPropagation();
+    /* state first: setPointerCapture throws NotFoundError when the pointer is
+       not active, which would otherwise abort the drag before it starts */
+    pd={sx:ev.clientX, sy:ev.clientY, ox:parseFloat(wrap.style.left), oy:parseFloat(wrap.style.top)};
+    row.classList.add('grabbing');
+    try { row.setPointerCapture(ev.pointerId); } catch(e){}
+  };
+  row.onpointermove=ev=>{
+    if(!pd) return;
+    const x=Math.round(Math.max(8, Math.min(1133-PW-8, pd.ox+(ev.clientX-pd.sx)/VIEW.z)));
+    const y=Math.round(Math.max(8, Math.min(700,        pd.oy+(ev.clientY-pd.sy)/VIEW.z)));
+    wrap.style.left=x+'px'; wrap.style.top=y+'px';
+    S.panelPos={k:pk, x, y};
+  };
+  row.onpointerup=()=>{ pd=null; row.classList.remove('grabbing'); };
+  row.onpointercancel=()=>{ pd=null; row.classList.remove('grabbing'); };
+
+  /* three colour dots replace the dropdown; the selected one gets a ring */
+  const dots=el('div','cdots');
+  Object.keys(STATUS).forEach(k=>{
+    const v=STATUS[k], d=el('button','cdot'+(rec.st===k?' on':''));
+    d.style.setProperty('--c', v.dot);
+    d.title=v.label+': '+v.help; d.setAttribute('aria-label', v.label);
+    d.setAttribute('aria-pressed', rec.st===k ? 'true':'false');
+    d.onpointerdown=ev=>{ ev.stopPropagation();
+      let r=emoFor(a,b); if(!r){ r={a,b,st:null,d:''}; EMO.push(r); }
+      r.st=k; S.ddOpen=false; render();
+      const t=document.querySelector('textarea.desc'); if(t) t.focus(); };
+    dots.appendChild(d);
+  });
+  wrap.appendChild(dots);
+
+  {
+    const ta=el('textarea','desc');
+    ta.placeholder='Add context in your own words';
+    ta.disabled=!rec.st;
+    ta.value=rec.d||''; const original=rec.d||'';
+    ta.oninput=()=>{ const r=emoFor(a,b); if(r) r.d=ta.value; };
+    ta.onkeydown=ev=>{
+      if(ev.key==='Enter' && !ev.shiftKey){        /* Enter commits and closes; Shift+Enter is a line break */
+        ev.preventDefault();
+        const r=emoFor(a,b); if(r) r.d=ta.value;
+        S.panel=null; S.ddOpen=false; render();
+        return;
+      }
+      if(ev.key==='Escape'){ const r=emoFor(a,b); if(r) r.d=original; ta.value=original; ta.blur(); }
+    };
+    ta.onblur=()=>{ const s=wrap.querySelector('.saved'); if(s){ s.classList.add('show'); setTimeout(()=>s.classList.remove('show'),1800); } };
+    wrap.appendChild(ta);
+    const sv=el('div','saved'); sv.textContent='Saved'; wrap.appendChild(sv);
+  }
+  return wrap;
+}
+
+/* ── shapes: one source for the legend key and the canvas nodes ── */
+function shapeSVG(shape, size, client){
+  const s=size, k=client?2:1;
+  const stroke=client?'#F97068':'rgba(126,132,163,.30)';
+  const inset=k/2;
+  let body;
+  if(shape==='sq') body=`<rect x="${inset}" y="${inset}" width="${s-k}" height="${s-k}" rx="${s*0.17}" fill="#F5F6FA" stroke="${stroke}" stroke-width="${k}"/>`;
+  else if(shape==='hx'){
+    const p=[[.5,.02],[.95,.26],[.95,.74],[.5,.98],[.05,.74],[.05,.26]]
+      .map(([a,b])=>`${(a*s).toFixed(1)},${(b*s).toFixed(1)}`).join(' ');
+    body=`<polygon points="${p}" fill="#F5F6FA" stroke="${stroke}" stroke-width="${k}"/>`;
+  }
+  else body=`<circle cx="${s/2}" cy="${s/2}" r="${s/2-inset}" fill="#F5F6FA" stroke="${stroke}" stroke-width="${k}"/>`;
+  return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" aria-hidden="true">${body}</svg>`;
+}
+
+/* ── legend ── */
+function glyph(shape, opts){
+  const o=opts||{};
+  return `<span class="gl">${shapeSVG(shape,32,o.client)}${o.age?'<span class="agepill">Age</span>':''}</span>`;
+}
+function renderLegend(){
+  const b=document.getElementById('legendbody');
+  let html=
+    `<div class="lrow"><span class="shapes">${glyph('sq',{client:1})}${glyph('ci',{client:1})}${glyph('hx',{client:1})}</span><span>Client</span></div>
+     <div class="lrow">${glyph('sq',{age:1})}<span>Male</span></div>
+     <div class="lrow">${glyph('ci',{age:1})}<span>Female</span></div>
+     <div class="lrow">${glyph('hx',{age:1})}<span>Non-binary</span></div>`;
+  b.innerHTML=html;
+  document.getElementById('legend').classList.toggle('open', S.legend);
+}
+
+/* ── zoom and pan ── */
+const canvas=document.getElementById('canvas'), viewport=document.getElementById('viewport');
+function applyView(){
+  viewport.style.transform=`translate(${VIEW.x}px,${VIEW.y}px) scale(${VIEW.z})`;
+  document.getElementById('zoomtag').textContent=Math.round(VIEW.z*100)+'%';
+}
+canvas.addEventListener('wheel', e=>{
+  e.preventDefault();
+  const r=canvas.getBoundingClientRect();
+  const px=e.clientX-r.left, py=e.clientY-r.top;
+  const before=VIEW.z;
+  const next=Math.min(2, Math.max(.4, VIEW.z * (e.deltaY>0 ? .975 : 1.025)));
+  /* keep the point under the cursor fixed while zooming */
+  VIEW.x = px - (px - VIEW.x) * (next/before);
+  VIEW.y = py - (py - VIEW.y) * (next/before);
+  VIEW.z = next;
+  applyView();
+}, {passive:false});
+
+let drag=null;
+canvas.addEventListener('pointerdown', e=>{
+  if(e.target.closest('.node,.pop,.tag,.hintbar,.zoomtag,.binbtn,.legend')) return;
+  if(e.target.tagName==='path') return;          /* on a connector, not the background */
+  drag={sx:e.clientX, sy:e.clientY, ox:VIEW.x, oy:VIEW.y};
+  canvas.classList.add('grabbing');
+  try { canvas.setPointerCapture(e.pointerId); } catch(err){}
+});
+canvas.addEventListener('pointermove', e=>{
+  if(!drag) return;
+  VIEW.x=drag.ox+(e.clientX-drag.sx);
+  VIEW.y=drag.oy+(e.clientY-drag.sy);
+  applyView();
+});
+canvas.addEventListener('pointerup', e=>{
+  const moved = drag && (Math.abs(e.clientX-drag.sx)>3 || Math.abs(e.clientY-drag.sy)>3);
+  drag=null; canvas.classList.remove('grabbing');
+  if(moved) return;                                  /* a pan is not a click */
+  if(e.target.closest('.node,.pop,.tag,.hintbar,.binbtn,.legend')) return;
+  if(e.target.tagName==='path') return;
+  if(S.panel){ S.panel=null; S.ddOpen=false; }       /* click away commits the description */
+  if(S.picker){ S.picker=null; S.selected=[]; }
+  S.picking=null; S.focus=null; render();
+});
+canvas.addEventListener('dblclick', e=>{
+  if(e.target.closest('.node,.pop,.tag')) return;
+  VIEW.z=1; VIEW.x=0; VIEW.y=0; applyView();
+});
+
+/* ── wiring ── */
+document.getElementById('vtree').onclick =()=>{ S.view='tree'; render(); };
+document.getElementById('vtable').onclick=()=>{ S.view='table'; S.picking=S.panel=S.picker=null; S.focus=null; render(); };
+document.getElementById('notestoggle').onclick=()=>{ S.notes=!S.notes; if(!S.notes){ S.picking=null; } render(); };
+document.getElementById('legendhead').onclick=()=>{ S.legend=!S.legend; renderLegend(); };
+document.getElementById('addcontact').onclick=()=>openModal(null);
+document.getElementById('mcancel').onclick=closeModal;
+document.getElementById('msave').onclick  =addContact;
+document.getElementById('scrim').onclick  =e=>{ if(e.target.id==='scrim') closeModal(); };
+document.getElementById('pronouns').onclick=e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  [...e.currentTarget.children].forEach(c=>c.classList.remove('on'));
+  b.classList.add('on');
+};
+document.addEventListener('keydown', e=>{
+  if(e.key!=='Escape') return;
+  const sc=document.getElementById('scrim');
+  if(sc.classList.contains('open')){ closeModal(); return; }
+  S.picking=S.picker=S.panel=null; S.ddOpen=false; render();
+});
+
+/* Direct links for the walkthrough */
+const q=new URLSearchParams(location.search);
+if(q.get('view')==='table') S.view='table';
+if(q.get('notes')==='1') S.notes=true;
+switch(q.get('state')){
+  case 'picking': S.notes=true; S.picking={from:'eddard'}; S.focus='eddard'; break;
+  case 'panel':   S.notes=true; S.panel={a:'catelyn',b:'eddard'}; break;
+  case 'dropdown':S.notes=true; S.panel={a:'catelyn',b:'eddard'}; S.ddOpen=true; break;
+  case 'hover':   S.notes=true; S.focus='catelyn'; break;
+  case 'picker':  S.view='tree'; S.picker={axis:'spouse',from:'sansa'}; S.focus='sansa'; break;
+  case 'legend':  S.legend=true; break;
+  case 'table':   S.view='table'; break;
+  case 'tip':     S.notes=true; break;
+}
+applyView();
+render();
+if(q.get('state')==='tip'){
+  const t=document.querySelector('.tag[data-emo="catelyn~eddard"]');
+  const r=emoFor('catelyn','eddard');
+  if(t && r && r.d) showTip(parseFloat(t.style.left), parseFloat(t.style.top)-16, r.d);
+}
+</script>
+</body>
+</html>
